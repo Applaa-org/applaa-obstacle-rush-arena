@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obstacle Rush Arena - Preview</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 1024px;
+            height: 600px;
+            background: linear-gradient(to bottom, #87CEEB 0%, #98D8C8 100%);
+            border: 3px solid #333;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        #gameCanvas {
+            display: block;
+            border-radius: 7px;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .ui-element {
+            position: absolute;
+            color: white;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            pointer-events: auto;
+        }
+        
+        #score {
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+        }
+        
+        #combo {
+            top: 60px;
+            left: 20px;
+            font-size: 20px;
+            color: #FFD700;
+            display: none;
+        }
+        
+        #time {
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+        }
+        
+        #startScreen, #victoryScreen, #defeatScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            border-radius: 7px;
+        }
+        
+        .title {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            margin: 10px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .button:hover {
+            background: #45a049;
+        }
+        
+        .button.danger {
+            background: #f44336;
+        }
+        
+        .button.danger:hover {
+            background: #da190b;
+        }
+        
+        .instructions {
+            text-align: center;
+            margin: 20px 0;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+        
+        .stats {
+            font-size: 20px;
+            margin: 10px 0;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-align: center;
+            font-size: 14px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="1024" height="600"></canvas>
+        
+        <div id="ui">
+            <div id="score" class="ui-element">Score: 0</div>
+            <div id="combo" class="ui-element">Combo x1</div>
+            <div id="time" class="ui-element">Time: 0.0</div>
+        </div>
+        
+        <div id="startScreen">
+            <h1 class="title">OBSTACLE RUSH ARENA</h1>
+            <div class="instructions">
+                Use WASD or Arrow Keys to move<br>
+                Press SPACE to jump<br>
+                Press SHIFT to dash<br>
+                Avoid hazards and reach the goal!
+            </div>
+            <button class="button" onclick="startGame()">Start Game</button>
+            <button class="button" onclick="changeDifficulty()">Difficulty: Normal</button>
+            <button class="button danger" onclick="closeGame()">Close Game</button>
+        </div>
+        
+        <div id="victoryScreen" class="hidden">
+            <h1 class="title" style="color: #4CAF50;">VICTORY!</h1>
+            <div class="stats" id="victoryScore">Final Score: 0</div>
+            <div class="stats" id="victoryTime">Time: 0.0 seconds</div>
+            <div class="stats" id="victoryCombo">Max Combo: x0</div>
+            <button class="button" onclick="restartGame()">Restart Level</button>
+            <button class="button" onclick="mainMenu()">Main Menu</button>
+            <button class="button danger" onclick="closeGame()">Close Game</button>
+        </div>
+        
+        <div id="defeatScreen" class="hidden">
+            <h1 class="title" style="color: #f44336;">DEFEAT!</h1>
+            <div class="stats" id="defeatScore">Score: 0</div>
+            <div class="stats" id="defeatTime">Survived: 0.0 seconds</div>
+            <button class="button" onclick="restartGame()">Try Again</button>
+            <button class="button" onclick="mainMenu()">Main Menu</button>
+            <button class="button danger" onclick="closeGame()">Close Game</button>
+        </div>
+        
+        <div id="controls">
+            WASD: Move | SPACE: Jump | SHIFT: Dash | ESC: Pause
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game state
+        let gameState = 'menu'; // menu, playing, victory, defeat
+        let score = 0;
+        let combo = 0;
+        let timeElapsed = 0;
+        let difficulty = 'Normal';
+        let difficultyMultiplier = 1.0;
+        let lastTime = 0;
+        
+        // Player
+        const player = {
+            x: 100,
+            y: 300,
+            width: 40,
+            height: 60,
+            vx: 0,
+            vy: 0,
+            speed: 5,
+            jumpPower: 15,
+            isJumping: false,
+            isDashing: false,
+            dashCooldown: 0,
+            color: '#C0C0C0'
+        };
+        
+        // Camera
+        const camera = {
+            x: 0,
+            y: 0
+        };
+        
+        // Input
+        const keys = {};
+        
+        // Game objects
+        let platforms = [];
+        let hazards = [];
+        let collectibles = [];
+        let particles = [];
+        let courseLength = 2400; // 3 segments * 800px
+        
+        // Initialize
+        function init() {
+            generateCourse();
+            resetPlayer();
+            gameLoop();
+        }
+        
+        function generateCourse() {
+            platforms = [];
+            hazards = [];
+            collectibles = [];
+            
+            // Generate platforms
+            for (let i = 0; i < 4; i++) {
+                platforms.push({
+                    x: i * 800,
+                    y: 400,
+                    width: 800,
+                    height: 200,
+                    color: '#8B4513'
+                });
+            }
+            
+            // Generate hazards
+            for (let i = 0; i < 6; i++) {
+                const type = Math.random() < 0.5 ? 'spinner' : 'hammer';
+                hazards.push({
+                    type: type,
+                    x: 200 + i * 400,
+                    y: 250,
+                    width: 60,
+                    height: 60,
+                    rotation: 0,
+                    rotationSpeed: (2 + Math.random() * 2) * difficultyMultiplier,
+                    color: '#FF0000'
+                });
+            }
+            
+            // Generate collectibles
+            for (let i = 0; i < 12; i++) {
+                collectibles.push({
+                    x: 100 + i * 200,
+                    y: 200 + Math.random() * 100,
+                    radius: 10,
+                    collected: false,
+                    value: 10,
+                    color: '#FFD700'
+                });
+            }
+            
+            // Add goal
+            platforms.push({
+                x: courseLength - 100,
+                y: 350,
+                width: 100,
+                height: 100,
+                color: '#00FF00',
+                isGoal: true
+            });
+        }
+        
+        function resetPlayer() {
+            player.x = 100;
+            player.y = 200;
+            player.vx = 0;
+            player.vy = 0;
+            player.isJumping = false;
+            player.isDashing = false;
+            player.dashCooldown = 0;
+        }
+        
+        function update(deltaTime) {
+            if (gameState !== 'playing') return;
+            
+            // Update time
+            timeElapsed += deltaTime;
+            
+            // Handle input
+            if (keys['a'] || keys['ArrowLeft']) {
+                player.vx = -player.speed;
+            } else if (keys['d'] || keys['ArrowRight']) {
+                player.vx = player.speed;
+            } else {
+                player.vx *= 0.8; // Friction
+            }
+            
+            if ((keys[' '] || keys['w'] || keys['ArrowUp']) && !player.isJumping) {
+                player.vy = -player.jumpPower;
+                player.isJumping = true;
+            }
+            
+            if (keys['Shift'] && player.dashCooldown <= 0) {
+                player.isDashing = true;
+                player.dashCooldown = 60; // 1 second at 60fps
+                player.vx *= 2;
+                createDashParticles();
+            }
+            
+            // Update dash cooldown
+            if (player.dashCooldown > 0) {
+                player.dashCooldown--;
+            }
+            
+            // Apply gravity
+            player.vy += 0.8;
+            
+            // Update position
+            player.x += player.vx;
+            player.y += player.vy;
+            
+            // Platform collision
+            player.isJumping = true;
+            for (let platform of platforms) {
+                if (checkCollision(player, platform)) {
+                    if (player.vy > 0 && player.y < platform.y) {
+                        player.y = platform.y - player.height;
+                        player.vy = 0;
+                        player.isJumping = false;
+                        
+                        if (platform.isGoal) {
+                            victory();
+                        }
+                    }
+                }
+            }
+            
+            // Hazard collision
+            for (let hazard of hazards) {
+                if (checkCollision(player, hazard)) {
+                    defeat();
+                }
+            }
+            
+            // Collectible collision
+            for (let collectible of collectibles) {
+                if (!collectible.collected && checkCircleRectCollision(collectible, player)) {
+                    collectible.collected = true;
+                    score += collectible.value;
+                    combo++;
+                    createCollectParticles(collectible.x, collectible.y);
+                    updateUI();
+                }
+            }
+            
+            // Update hazards
+            for (let hazard of hazards) {
+                hazard.rotation += hazard.rotationSpeed;
+            }
+            
+            // Update particles
+            particles = particles.filter(p => {
+                p.life--;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.2;
+                return p.life > 0;
+            });
+            
+            // Update camera
+            camera.x = player.x - canvas.width / 2;
+            camera.y = player.y - canvas.height / 2;
+            
+            // Check if player fell off
+            if (player.y > 600) {
+                defeat();
+            }
+            
+            updateUI();
+        }
+        
+        function render() {
+            // Clear canvas
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Save context
+            ctx.save();
+            
+            // Apply camera transform
+            ctx.translate(-camera.x, -camera.y);
+            
+            // Draw platforms
+            for (let platform of platforms) {
+                ctx.fillStyle = platform.color;
+                ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+                
+                if (platform.isGoal) {
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.font = '20px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('GOAL', platform.x + platform.width/2, platform.y + platform.height/2);
+                }
+            }
+            
+            // Draw hazards
+            for (let hazard of hazards) {
+                ctx.save();
+                ctx.translate(hazard.x + hazard.width/2, hazard.y + hazard.height/2);
+                ctx.rotate(hazard.rotation * Math.PI / 180);
+                
+                if (hazard.type === 'spinner') {
+                    ctx.fillStyle = hazard.color;
+                    ctx.fillRect(-hazard.width/2, -hazard.height/2, hazard.width, hazard.height);
+                } else {
+                    // Hammer
+                    ctx.fillStyle = hazard.color;
+                    ctx.fillRect(-5, -hazard.height/2, 10, hazard.height);
+                    ctx.fillRect(-hazard.width/2, -5, hazard.width, 10);
+                }
+                
+                ctx.restore();
+            }
+            
+            // Draw collectibles
+            for (let collectible of collectibles) {
+                if (!collectible.collected) {
+                    ctx.fillStyle = collectible.color;
+                    ctx.beginPath();
+                    ctx.arc(collectible.x, collectible.y, collectible.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            
+            // Draw particles
+            for (let particle of particles) {
+                ctx.fillStyle = particle.color;
+                ctx.globalAlpha = particle.life / particle.maxLife;
+                ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+            }
+            ctx.globalAlpha = 1;
+            
+            // Draw player
+            ctx.fillStyle = player.isDashing ? '#FFD700' : player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // Draw trail effect when dashing
+            if (player.isDashing) {
+                ctx.fillStyle = 'rgba(255, 215, 0, 0.3)';
+                for (let i = 1; i <= 3; i++) {
+                    ctx.fillRect(player.x - player.vx * i * 2, player.y, player.width, player.height);
+                }
+            }
+            
+            // Restore context
+            ctx.restore();
+        }
+        
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+        
+        function checkCircleRectCollision(circle, rect) {
+            const distX = Math.abs(circle.x - rect.x - rect.width/2);
+            const distY = Math.abs(circle.y - rect.y - rect.height/2);
+            
+            if (distX > (rect.width/2 + circle.radius)) return false;
+            if (distY > (rect.height/2 + circle.radius)) return false;
+            
+            if (distX <= rect.width/2) return true;
+            if (distY <= rect.height/2) return true;
+            
+            const dx = distX - rect.width/2;
+            const dy = distY - rect.height/2;
+            return (dx*dx + dy*dy <= circle.radius*circle.radius);
+        }
+        
+        function createDashParticles() {
+            for (let i = 0; i < 10; i++) {
+                particles.push({
+                    x: player.x,
+                    y: player.y + player.height/2,
+                    vx: -player.vx + (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    size: Math.random() * 5 + 2,
+                    color: '#FFD700',
+                    life: 20,
+                    maxLife: 20
+                });
+            }
+        }
+        
+        function createCollectParticles(x, y) {
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 5,
+                    vy: (Math.random() - 0.5) * 5,
+                    size: Math.random() * 3 + 1,
+                    color: '#FFD700',
+                    life: 30,
+                    maxLife: 30
+                });
+            }
+        }
+        
+        function updateUI() {
+            document.getElementById('score').textContent = `Score: ${score}`;
+            document.getElementById('time').textContent = `Time: ${timeElapsed.toFixed(1)}`;
+            
+            const comboElement = document.getElementById('combo');
+            if (combo > 1) {
+                comboElement.textContent = `Combo x${combo}`;
+                comboElement.style.display = 'block';
+            } else {
+                comboElement.style.display = 'none';
+            }
+        }
+        
+        function gameLoop(currentTime) {
+            const deltaTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+            
+            update(deltaTime);
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function startGame() {
+            gameState = 'playing';
+            score = 0;
+            combo = 0;
+            timeElapsed = 0;
+            generateCourse();
+            resetPlayer();
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('victoryScreen').classList.add('hidden');
+            document.getElementById('defeatScreen').classList.add('hidden');
+        }
+        
+        function victory() {
+            gameState = 'victory';
+            document.getElementById('victoryScore').textContent = `Final Score: ${score}`;
+            document.getElementById('victoryTime').textContent = `Time: ${timeElapsed.toFixed(1)} seconds`;
+            document.getElementById('victoryCombo').textContent = `Max Combo: x${combo}`;
+            document.getElementById('victoryScreen').classList.remove('hidden');
+        }
+        
+        function defeat() {
+            gameState = 'defeat';
+            combo = 0;
+            document.getElementById('defeatScore').textContent = `Score: ${score}`;
+            document.getElementById('defeatTime').textContent = `Survived: ${timeElapsed.toFixed(1)} seconds`;
+            document.getElementById('defeatScreen').classList.remove('hidden');
+        }
+        
+        function restartGame() {
+            startGame();
+        }
+        
+        function mainMenu() {
+            gameState = 'menu';
+            document.getElementById('startScreen').classList.remove('hidden');
+            document.getElementById('victoryScreen').classList.add('hidden');
+            document.getElementById('defeatScreen').classList.add('hidden');
+        }
+        
+        function changeDifficulty() {
+            const difficulties = ['Easy', 'Normal', 'Hard', 'Extreme'];
+            const multipliers = [0.8, 1.0, 1.3, 1.6];
+            let currentIndex = difficulties.indexOf(difficulty);
+            currentIndex = (currentIndex + 1) % difficulties.length;
+            difficulty = difficulties[currentIndex];
+            difficultyMultiplier = multipliers[currentIndex];
+            
+            const button = event.target;
+            button.textContent = `Difficulty: ${difficulty}`;
+            
+            if (gameState === 'playing') {
+                generateCourse();
+            }
+        }
+        
+        function closeGame() {
+            if (confirm('Are you sure you want to close the game?')) {
+                window.close();
+            }
+        }
+        
+        // Input handlers
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === 'Escape' && gameState === 'playing') {
+                gameState = gameState === 'paused' ? 'playing' : 'paused';
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        // Start the game
+        init();
+    </script>
+</body>
+</html>

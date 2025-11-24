@@ -1,0 +1,71 @@
+{
+  "game": {
+    "name": "Obstacle Rush Arena",
+    "type": "2D",
+    "genre": "platformer",
+    "description": "A dynamic obstacle-course runner with physics-driven hazards and endless replayability"
+  },
+  "settings": {
+    "window": {"width": 1024, "height": 600},
+    "physics": {"gravity": 980}
+  },
+  "player": {
+    "name": "Player",
+    "health": 1,
+    "speed": 300,
+    "jump_velocity": -500,
+    "abilities": ["move", "jump", "dash"]
+  },
+  "entities": {
+    "hazards": [
+      {"name": "RotatingSpinner", "damage": 1, "speed": 100},
+      {"name": "SwingingHammer", "damage": 1, "speed": 150},
+      {"name": "CollapsingPlatform", "damage": 0, "delay": 1.0},
+      {"name": "Pusher", "damage": 0, "force": 500},
+      {"name": "WindZone", "damage": 0, "force": 200}
+    ],
+    "collectibles": [
+      {"name": "Coin", "value": 10},
+      {"name": "Gem", "value": 50},
+      {"name": "Star", "value": 100}
+    ]
+  },
+  "levels": [
+    {"name": "Easy Course", "difficulty": "Easy", "segments": 5},
+    {"name": "Normal Course", "difficulty": "Normal", "segments": 8},
+    {"name": "Hard Course", "difficulty": "Hard", "segments": 12},
+    {"name": "Extreme Course", "difficulty": "Extreme", "segments": 15}
+  ],
+  "logic": {
+    "winCondition": "reach_goal",
+    "loseCondition": "fall_off_map | hit_hazard",
+    "scoring": {
+      "pointsPerCoin": 10,
+      "pointsPerGem": 50,
+      "pointsPerStar": 100,
+      "timeBonus": true,
+      "comboMultiplier": true
+    },
+    "difficulty": {
+      "scaling": true,
+      "trapSpeedIncrease": 0.1,
+      "platformSizeDecrease": 0.05,
+      "hazardDensityIncrease": 0.1
+    }
+  },
+  "customization": {
+    "skins": ["robot", "ninja", "alien", "knight", "cartoon_animal"],
+    "trails": ["rainbow", "fire", "ice", "electric", "smoke"],
+    "emotes": ["victory_dance", "flip", "wave", "celebration"]
+  },
+  "missions": [
+    {"id": "dodge_traps", "description": "Dodge 50 traps", "target": 50},
+    {"id": "complete_courses", "description": "Complete 3 courses", "target": 3},
+    {"id": "survive_time", "description": "Survive 90 seconds", "target": 90}
+  ],
+  "achievements": [
+    {"id": "perfect_run", "name": "Perfect Run", "description": "Complete a course without hitting any hazards"},
+    {"id": "untouched", "name": "Untouched", "description": "Complete 10 courses without taking damage"},
+    {"id": "speed_demon", "name": "Speed Demon", "description": "Complete a course in under 30 seconds"}
+  ]
+}
